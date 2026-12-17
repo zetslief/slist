@@ -51,9 +51,7 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_Rename()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
+        using var client = await CreateDatabaseAndClientAsync();
         (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
 
         var list = await CreateListAsync(client, new("List"));
@@ -73,9 +71,7 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_Delete()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
+        using var client = await CreateDatabaseAndClientAsync();
         (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
 
         var list = await CreateListAsync(client, new("List"));
@@ -89,9 +85,7 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_AddItem()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
+        using var client = await CreateDatabaseAndClientAsync();
         (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
 
         var list = await CreateListAsync(client, new("Test"));
@@ -107,13 +101,8 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_ToggleItem()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
-        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
-
-        var list = await CreateListAsync(client, new("List"));
-        var newItem = await CreateItemAsync(client, list, new(list.Id, "Item"));
+        using var client = await CreateDatabaseAndClientAsync();
+        var (list, newItem) = await CreateListWithItemAsync(client);
 
         var toggleResponse = await client.PostAsync($"/items/{newItem.Id}/toggle", null, CancellationToken);
         Assert.Equal(HttpStatusCode.OK, toggleResponse.StatusCode);
@@ -131,13 +120,8 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_UpdateItem()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
-        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
-
-        var list = await CreateListAsync(client, new("list"));
-        var newItem = await CreateItemAsync(client, list, new(list.Id, "item"));
+        using var client = await CreateDatabaseAndClientAsync();
+        var (list, newItem) = await CreateListWithItemAsync(client);
 
         var updateResponse = await client.PutAsJsonAsync($"/items/{newItem.Id}", new Dto.ItemUpdate("newname"), CancellationToken);
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
@@ -152,13 +136,8 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
     [Fact]
     public async Task List_DeleteItem()
     {
-        await EnsureDatabaseCreatedAsync();
-
-        using var client = _factory.CreateClient();
-        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
-
-        var list = await CreateListAsync(client, new("list"));
-        var newItem = await CreateItemAsync(client, list, new(list.Id, "item"));
+        using var client = await CreateDatabaseAndClientAsync();
+        var (list, newItem) = await CreateListWithItemAsync(client);
 
         var deleteResponse = await client.DeleteAsync($"/items/{newItem.Id}", CancellationToken);
         Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
@@ -171,6 +150,21 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
 
         var missingItemResponse = await client.GetAsync($"/items/{newItem.Id}", CancellationToken);
         Assert.Equal(HttpStatusCode.NotFound, missingItemResponse.StatusCode);
+    }
+
+    private async Task<HttpClient> CreateDatabaseAndClientAsync()
+    {
+        await EnsureDatabaseCreatedAsync();
+        return _factory.CreateClient();
+    }
+
+    private async Task<(Dto.List List, Dto.Item Item)>  CreateListWithItemAsync(HttpClient client)
+    {
+        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
+
+        var list = await CreateListAsync(client, new("list"));
+        var newItem = await CreateItemAsync(client, list, new(list.Id, "item"));
+        return (list, newItem);
     }
 
     private async Task<HttpResponseMessage> RegisterAsync(HttpClient client, Dto.AuthUser user)
