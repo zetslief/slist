@@ -128,6 +128,51 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
         Assert.Equal(HttpStatusCode.BadRequest, unknownItemResponse.StatusCode);
     }
 
+    [Fact]
+    public async Task List_UpdateItem()
+    {
+        await EnsureDatabaseCreatedAsync();
+
+        using var client = _factory.CreateClient();
+        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
+
+        var list = await CreateListAsync(client, new("list"));
+        var newItem = await CreateItemAsync(client, list, new(list.Id, "item"));
+
+        var updateResponse = await client.PutAsJsonAsync($"/items/{newItem.Id}", new Dto.ItemUpdate("newname"), CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+
+        var secondUpdateResponse = await client.PutAsJsonAsync($"/items/{newItem.Id}", new Dto.ItemUpdate("newname"), CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
+
+        var updatedItemResponse = await client.GetFromJsonAsync<Dto.Item>($"/items/{newItem.Id}", CancellationToken);
+        Assert.Equal("newname", updatedItemResponse?.Name);
+    }
+
+    [Fact]
+    public async Task List_DeleteItem()
+    {
+        await EnsureDatabaseCreatedAsync();
+
+        using var client = _factory.CreateClient();
+        (await RegisterAsync(client, Admin)).EnsureSuccessStatusCode();
+
+        var list = await CreateListAsync(client, new("list"));
+        var newItem = await CreateItemAsync(client, list, new(list.Id, "item"));
+
+        var deleteResponse = await client.DeleteAsync($"/items/{newItem.Id}", CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
+
+        var secondDelete = await client.DeleteAsync($"/items/{newItem.Id}", CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, secondDelete.StatusCode);
+
+        var unknownDelete = await client.DeleteAsync($"/items/{Guid.Empty}", CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, unknownDelete.StatusCode);
+
+        var missingItemResponse = await client.GetAsync($"/items/{newItem.Id}", CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, missingItemResponse.StatusCode);
+    }
+
     private async Task<HttpResponseMessage> RegisterAsync(HttpClient client, Dto.AuthUser user)
     {
         var response = await client.PostAsync("/register", CreateFormDataFromUser(user), CancellationToken);

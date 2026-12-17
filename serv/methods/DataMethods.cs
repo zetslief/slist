@@ -78,6 +78,14 @@ public static class ListDataMethods
         };
     }
 
+    public async static Task<IResult> GetItemAsync(Guid itemId, SlistDb db)
+    {
+        var maybeItem = await db.Items.FirstOrDefaultAsync(i => i.Id == itemId);
+        return maybeItem is null
+            ? Results.NotFound($"Item: '{itemId}' is not found.")
+            : Results.Json<Dto.Item>(new(maybeItem.Id, maybeItem.Name, maybeItem.Checked, maybeItem.CreatedOn));
+    }
+
     public async static Task<IResult> AppendItemAsync(Dto.NewItem newItem, SlistDb db)
     {
         var maybeList = await db.Lists.FirstOrDefaultAsync(l => l.Id == newItem.ListId);

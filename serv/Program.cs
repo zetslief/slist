@@ -49,6 +49,7 @@ app.MapPost("/lists/new", ListDataMethods.CreateAsync);
 app.MapPut("/lists/{listId}", ListDataMethods.RenameListAsync);
 app.MapDelete("/lists/{listId}", ListDataMethods.DeleteListAsync);
 app.MapPost("/items/new", ListDataMethods.AppendItemAsync);
+app.MapGet("/items/{itemId}", ListDataMethods.GetItemAsync);
 app.MapPost("/items/{itemId}/toggle", ListDataMethods.ToggleItemAsync);
 app.MapPut("/items/{itemId}", ListDataMethods.UpdateItemAsync);
 app.MapDelete("/items/{itemId}", ListDataMethods.DeleteItemAsync);
