@@ -17,7 +17,7 @@ public static class AuthDataMethods
     public static async Task<IResult> RegisterAsync([FromForm] Dto.AuthUser user, SlistDb db, IPasswordHasher<User> hasher, HttpContext ctx)
     {
         var hash = hasher.HashPassword(new() { Login = "", PasswordHash = "" }, user.Password); // user is not needed here, as not used by default implemetaiton.
-        var createdUser = db.Users.Add(new() { Login = user.Login, PasswordHash = hash });
+        db.Users.Add(new() { Login = user.Login, PasswordHash = hash });
         await db.SaveChangesAsync();
         var identity = new ClaimsIdentity([new("login", user.Login)], CookieAuthenticationDefaults.AuthenticationScheme);
         await ctx.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new(identity));
