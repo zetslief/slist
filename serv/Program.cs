@@ -1,7 +1,5 @@
 using Serv.Db;
 using Serv.Methods;
-using Serv.DataMethods;
-
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -41,17 +39,17 @@ app.MapGet("/login", PageMethods.GetLoginPage).WithName("login").DisableAntiforg
     .AllowAnonymous();
 app.MapGet("/lists/{listId}", PageMethods.GetListPageAsync).WithName("list").DisableAntiforgery();
 
-app.MapPost("/register", DataMethods.RegisterAsync).DisableAntiforgery()
+app.MapPost("/register", AuthDataMethods.RegisterAsync).DisableAntiforgery()
     .AllowAnonymous();
-app.MapPost("/login", DataMethods.LoginAsync).DisableAntiforgery()
+app.MapPost("/login", AuthDataMethods.LoginAsync).DisableAntiforgery()
     .AllowAnonymous();
 app.MapPost("/lists/new", ListDataMethods.CreateAsync);
 app.MapPut("/lists/{listId}", ListDataMethods.RenameListAsync);
 app.MapDelete("/lists/{listId}", ListDataMethods.DeleteListAsync);
-app.MapPost("/items/new", ListDataMethods.AppendItemAsync);
-app.MapGet("/items/{itemId}", ListDataMethods.GetItemAsync);
-app.MapPost("/items/{itemId}/toggle", ListDataMethods.ToggleItemAsync);
-app.MapPut("/items/{itemId}", ListDataMethods.UpdateItemAsync);
-app.MapDelete("/items/{itemId}", ListDataMethods.DeleteItemAsync);
+app.MapPost("/items/new", ItemDataMethods.AppendItemAsync);
+app.MapGet("/items/{itemId}", ItemDataMethods.GetItemAsync);
+app.MapPost("/items/{itemId}/toggle", ItemDataMethods.ToggleItemAsync);
+app.MapPut("/items/{itemId}", ItemDataMethods.UpdateItemAsync);
+app.MapDelete("/items/{itemId}", ItemDataMethods.DeleteItemAsync);
 
 app.Run();
