@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using HtmlT;
 
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 using Serv.Db;
@@ -10,7 +10,7 @@ namespace Serv.Methods;
 
 public static class PageMethods
 {
-    public static async Task<IResult> GetRootPage(SlistDb db, ComponentProvider componentProvider)
+    public static async Task<ContentHttpResult> GetRootPage(SlistDb db, ComponentProvider componentProvider)
     {
         var folder = "./pages/index";
         var sharedComponenets = componentProvider.GetSharedComponent();
@@ -31,10 +31,10 @@ public static class PageMethods
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
                 .Build())
             .Build();
-        return Results.Content(new HtmlTemplate().Render(component), "text/html");
+        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
     }
 
-    public static IResult GetLoginPage(ComponentProvider componentProvider)
+    public static ContentHttpResult GetLoginPage(ComponentProvider componentProvider)
     {
         var folder = "./pages/login";
         var loginComponents = componentProvider.GetComponent(folder);
@@ -42,13 +42,13 @@ public static class PageMethods
             .AddChild("sliststyles", ComponentBuilder.FromCss(loginComponents.Css).Build())
             .AddChild("slistscript", ComponentBuilder.FromJs(loginComponents.Js).Build())
             .Build();
-        return Results.Content(new HtmlTemplate().Render(component), "text/html");
+        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
     }
 
-    public static async Task<IResult> GetListPageAsync(Guid listId, SlistDb db, ComponentProvider componentProvider)
+    public static async Task<Results<ContentHttpResult, BadRequest<string>>> GetListPageAsync(Guid listId, SlistDb db, ComponentProvider componentProvider)
     {
         var list = await db.Lists.FirstOrDefaultAsync(l => l.Id == listId);
-        if (list is null) return Results.BadRequest($"List '{listId} not found.");
+        if (list is null) return TypedResults.BadRequest($"List '{listId} not found.");
         var items = await db.Items.Include(i => i.List).Where(i => i.List.Id == listId).ToArrayAsync();
         var shared = componentProvider.GetSharedComponent();
         var listComponents = componentProvider.GetComponent("./pages/list");
@@ -63,7 +63,7 @@ public static class PageMethods
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
                 .Build())
             .Build();
-        return Results.Content(new HtmlTemplate().Render(component), "text/html");
+        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
     }
 
     private static HtmlComponentBuilder CreateListComponent(
