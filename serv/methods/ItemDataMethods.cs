@@ -1,8 +1,8 @@
-using System.Data;
-
-using Microsoft.EntityFrameworkCore;
-
 using Serv.Db;
+using Serv.Mapper;
+
+using System.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Serv.Methods;
 
@@ -13,23 +13,16 @@ public static class ItemDataMethods
         var maybeItem = await db.Items.FirstOrDefaultAsync(i => i.Id == itemId);
         return maybeItem is null
             ? Results.NotFound($"Item: '{itemId}' is not found.")
-            : Results.Json<Dto.Item>(new(maybeItem.Id, maybeItem.Name, maybeItem.Checked, maybeItem.CreatedOn));
+            : Results.Json(maybeItem.ToDto());
     }
 
     public async static Task<IResult> AppendItemAsync(Dto.NewItem newItem, SlistDb db)
     {
         var maybeList = await db.Lists.FirstOrDefaultAsync(l => l.Id == newItem.ListId);
         if (maybeList is null) return Results.BadRequest($"List {newItem.ListId} not found");
-        var newItemEntity = db.Items.Add(new()
-        {
-            Name = newItem.Name,
-            Checked = false,
-            CreatedOn = DateTime.UtcNow,
-            LastModified = DateTime.UtcNow,
-            List = maybeList
-        });
+        var newItemEntity = db.Items.Add(newItem.ToEntity(maybeList));
         await db.SaveChangesAsync();
-        return Results.Json<Dto.Item>(new(newItemEntity.Entity.Id, newItemEntity.Entity.Name, newItemEntity.Entity.Checked, newItemEntity.Entity.CreatedOn));
+        return Results.Json(newItemEntity.Entity.ToDto());
     }
 
     public async static Task<IResult> ToggleItemAsync(Guid itemId, SlistDb db)
@@ -39,7 +32,7 @@ public static class ItemDataMethods
         item.Checked = !item.Checked;
         item.LastModified = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return Results.Json<Dto.Item>(new(item.Id, item.Name, item.Checked, item.CreatedOn));
+        return Results.Json(item.ToDto());
     }
 
     public async static Task<IResult> UpdateItemAsync(Guid itemId, Dto.ItemUpdate update, SlistDb db)

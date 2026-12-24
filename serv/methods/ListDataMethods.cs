@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 
 using Serv.Db;
+using Serv.Mapper;
 
 namespace Serv.Methods;
 
@@ -16,7 +17,7 @@ public static class ListDataMethods
         if (maybeUser is null) return Results.BadRequest();
         var newListEntity = db.Lists.Add(new() { User = maybeUser, Title = newList.Title, CreatedOn = DateTime.UtcNow, LastModified = DateTime.UtcNow });
         await db.SaveChangesAsync();
-        return Results.Json<Dto.List>(new(newListEntity.Entity.Id, newListEntity.Entity.Title, newListEntity.Entity.CreatedOn));
+        return Results.Json(newListEntity.Entity.ToDto());
     }
 
     public async static Task<IResult> RenameListAsync(Guid listId, Dto.ListUpdate listUpdate, SlistDb db)
@@ -26,7 +27,7 @@ public static class ListDataMethods
         list.Title = listUpdate.Name;
         list.LastModified = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return Results.Json<Dto.List>(new(list.Id, list.Title, list.CreatedOn));
+        return Results.Json(list.ToDto());
     }
 
     public async static Task<IResult> DeleteListAsync(Guid listId, SlistDb db)

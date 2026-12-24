@@ -29,6 +29,7 @@ Simple lists
       - Auth options.
   - Add mapping between DTOs and entities.
   - Item toggle endpoint should be `PUT`.
+  - Use typed results.
 
 - Tests
   - Make good logs. Currently, it only outputs DB logs by default (which are useless).
