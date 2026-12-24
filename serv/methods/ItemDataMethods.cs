@@ -3,56 +3,62 @@ using Serv.Mapper;
 
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Serv.Methods;
 
 public static class ItemDataMethods
 {
-    public async static Task<IResult> GetItemAsync(Guid itemId, SlistDb db)
+    public async static Task<Results<JsonHttpResult<Dto.Item>, NotFound<string>>> GetItemAsync(
+        Guid itemId, SlistDb db)
     {
         var maybeItem = await db.Items.FirstOrDefaultAsync(i => i.Id == itemId);
         return maybeItem is null
-            ? Results.NotFound($"Item: '{itemId}' is not found.")
-            : Results.Json(maybeItem.ToDto());
+            ? TypedResults.NotFound($"Item: '{itemId}' is not found.")
+            : TypedResults.Json(maybeItem.ToDto());
     }
 
-    public async static Task<IResult> AppendItemAsync(Dto.NewItem newItem, SlistDb db)
+    public async static Task<Results<JsonHttpResult<Dto.Item>, BadRequest<string>>> AppendItemAsync(
+        Dto.NewItem newItem, SlistDb db)
     {
         var maybeList = await db.Lists.FirstOrDefaultAsync(l => l.Id == newItem.ListId);
-        if (maybeList is null) return Results.BadRequest($"List {newItem.ListId} not found");
+        if (maybeList is null) return TypedResults.BadRequest($"List {newItem.ListId} not found");
         var newItemEntity = db.Items.Add(newItem.ToEntity(maybeList));
         await db.SaveChangesAsync();
-        return Results.Json(newItemEntity.Entity.ToDto());
+        return TypedResults.Json(newItemEntity.Entity.ToDto());
     }
 
-    public async static Task<IResult> ToggleItemAsync(Guid itemId, SlistDb db)
+    public async static Task<Results<JsonHttpResult<Dto.Item>, BadRequest<string>>> ToggleItemAsync(
+        Guid itemId, SlistDb db)
     {
         var item = await db.Items.FirstOrDefaultAsync(i => i.Id == itemId);
-        if (item is null) return Results.BadRequest($"Failed to find item '{itemId}'");
+        if (item is null) return TypedResults.BadRequest($"Failed to find item '{itemId}'");
         item.Checked = !item.Checked;
         item.LastModified = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return Results.Json(item.ToDto());
+        return TypedResults.Json(item.ToDto());
     }
 
-    public async static Task<IResult> UpdateItemAsync(Guid itemId, Dto.ItemUpdate update, SlistDb db)
+    public async static Task<Results<Ok, BadRequest<string>>> UpdateItemAsync(
+        Guid itemId, Dto.ItemUpdate update, SlistDb db)
     {
         var maybeItem = await db.Items.FirstOrDefaultAsync(i => i.Id == itemId);   
-        if (maybeItem is null) return Results.BadRequest($"Item not found: '{itemId}'");
+        if (maybeItem is null) return TypedResults.BadRequest($"Item not found: '{itemId}'");
         maybeItem.Name = update.Name;
         maybeItem.LastModified = DateTime.UtcNow;
         await db.SaveChangesAsync();
-        return Results.Ok();
+        return TypedResults.Ok();
     }
 
-    public async static Task<IResult> DeleteItemAsync(Guid itemId, SlistDb db)
+    public async static Task<Results<JsonHttpResult<Dto.DeletedItem>, NotFound, InternalServerError<string>>> DeleteItemAsync(
+        Guid itemId, SlistDb db)
     {
         var deleted = await db.Items.Where(i => i.Id == itemId).ExecuteDeleteAsync();
         return deleted switch
         {
-            0 => Results.NotFound(),
-            1 => Results.Json<Dto.DeletedItem>(new(itemId)),
-            _ => Results.InternalServerError($"Deleted {deleted} item while trying to delete `{itemId}`"),
+            0 => TypedResults.NotFound(),
+            1 => TypedResults.Json<Dto.DeletedItem>(new(itemId)),
+            _ => TypedResults.InternalServerError($"Deleted {deleted} item while trying to delete `{itemId}`"),
         };
     }
 }
