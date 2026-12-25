@@ -29,7 +29,7 @@ public class ServTests(WebApplicationFactory<Program> factory, ITestOutputHelper
         Assert.Equal(HttpStatusCode.OK, loginPostResponse.StatusCode);
 
         var rootResponse = await loginClient.GetAsync("/", CancellationToken);
-        Assert.Equal(HttpStatusCode.OK, loginPostResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, rootResponse.StatusCode);
         Assert.NotEmpty(await rootResponse.Content.ReadAsStringAsync(CancellationToken));
         Assert.Equal("text/html", rootResponse.Content.Headers.ContentType?.MediaType);
     }

@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+
 using HtmlT;
 
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -10,50 +12,60 @@ namespace Serv.Methods;
 
 public static class PageMethods
 {
-    public static async Task<ContentHttpResult> GetRootPage(SlistDb db, ComponentProvider componentProvider)
+    public static async Task<Results<ContentHttpResult, InternalServerError<string>>> GetRootPage(
+        SlistDb db, ComponentProvider componentProvider)
     {
-        var folder = "./pages/index";
         var sharedComponenets = componentProvider.GetSharedComponent();
-        var indexComponents = componentProvider.GetComponent(folder);
-        var slistComponents = componentProvider.GetComponent("./pages/slist");
-        var slistItemComponents = componentProvider.GetComponent("./pages/slistitem");
+        if (!componentProvider.GetComponent("./pages/index").Try(out var index, out var error)
+            || !componentProvider.GetComponent("./pages/slist").Try(out var slist, out error)
+            || !componentProvider.GetComponent("./pages/slistitem").Try(out var slistItem, out error))
+        {
+            return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
+        }
         Dictionary<List, List<Item>> data = await db.Lists.ToDictionaryAsync(l => l, l => new List<Item>());
         var itemsData = await db.Items.Include(i => i.List).ToArrayAsync();
         foreach (var item in itemsData) data[item.List].Add(item);
         var slists = data
-            .Select(pair => CreateListComponent(slistComponents, slistItemComponents, pair.Key, pair.Value).Build())
+            .Select(pair => CreateListComponent(slist, index, pair.Key, pair.Value).Build())
             .ToImmutableArray();
-        var component = ComponentBuilder.FromHtml(indexComponents.Html)
-            .AddChild("sliststyles", ComponentBuilder.FromCss(sharedComponenets.Css, indexComponents.Css, slistComponents.Css, slistItemComponents.Css).Build())
-            .AddChild("slistscript", ComponentBuilder.FromJs(sharedComponenets.Js, indexComponents.Js, slistComponents.Js, slistItemComponents.Js).Build())
+        var component = ComponentBuilder.FromHtml(index.Html)
+            .AddChild("sliststyles", ComponentBuilder.FromCss(sharedComponenets.Css, index.Css, slist.Css, slistItem.Css).Build())
+            .AddChild("slistscript", ComponentBuilder.FromJs(sharedComponenets.Js, index.Js, slist.Js, slistItem.Js).Build())
             .AddChild("slistlists", ComponentBuilder.List(slists))
-            .AddChild("slistitemtemplate", ComponentBuilder.FromHtml(slistItemComponents.Html)
+            .AddChild("slistitemtemplate", ComponentBuilder.FromHtml(slistItem.Html)
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
                 .Build())
             .Build();
         return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
     }
 
-    public static ContentHttpResult GetLoginPage(ComponentProvider componentProvider)
+    public static Results<ContentHttpResult, InternalServerError<string>> GetLoginPage(
+        ComponentProvider componentProvider)
     {
         var folder = "./pages/login";
         var loginComponents = componentProvider.GetComponent(folder);
-        var component = ComponentBuilder.FromHtml(loginComponents.Html)
-            .AddChild("sliststyles", ComponentBuilder.FromCss(loginComponents.Css).Build())
-            .AddChild("slistscript", ComponentBuilder.FromJs(loginComponents.Js).Build())
+        if (!loginComponents.Try(out var login, out var error))
+            return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
+        var component = ComponentBuilder.FromHtml(login.Html)
+            .AddChild("sliststyles", ComponentBuilder.FromCss(login.Css).Build())
+            .AddChild("slistscript", ComponentBuilder.FromJs(login.Js).Build())
             .Build();
         return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
     }
 
-    public static async Task<Results<ContentHttpResult, BadRequest<string>>> GetListPageAsync(Guid listId, SlistDb db, ComponentProvider componentProvider)
+    public static async Task<Results<ContentHttpResult, BadRequest<string>, InternalServerError<string>>> GetListPageAsync(
+        Guid listId, SlistDb db, ComponentProvider componentProvider)
     {
         var list = await db.Lists.FirstOrDefaultAsync(l => l.Id == listId);
         if (list is null) return TypedResults.BadRequest($"List '{listId} not found.");
         var items = await db.Items.Include(i => i.List).Where(i => i.List.Id == listId).ToArrayAsync();
         var shared = componentProvider.GetSharedComponent();
-        var listComponents = componentProvider.GetComponent("./pages/list");
-        var slistComponents = componentProvider.GetComponent("./pages/slist");
-        var slistItemComponents = componentProvider.GetComponent("./pages/slistitem");
+        if (!componentProvider.GetComponent("./pages/list").Try(out var listComponents, out var error)
+            || !componentProvider.GetComponent("./pages/slist").Try(out var slistComponents, out error)
+            || !componentProvider.GetComponent("./pages/slistitem").Try(out var slistItemComponents, out error))
+        {
+            return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
+        }
         var slist = CreateListComponent(slistComponents, slistItemComponents, list, items);
         var component = ComponentBuilder.FromHtml(listComponents.Html)
             .AddChild("sliststyles", ComponentBuilder.FromCss(shared.Css, listComponents.Css, slistComponents.Css, slistItemComponents.Css).Build())
@@ -82,17 +94,57 @@ public static class PageMethods
                 .Build())));
 }
 
+public readonly union Result<TValue, TError>(TValue, TError)
+{
+    public Result<TValue, TError> AndThen(Func<TValue, Result<TValue, TError>> func) => this switch
+    {
+        TValue value => func(value),
+        TError error => error,
+        null => throw new InvalidOperationException($"{GetType()} has no value."),
+    };
+
+    public Result<TNewValue, TError> Map<TNewValue>(Func<TValue, Result<TNewValue, TError>> func) => this switch
+    {
+        TValue value => func(value),
+        TError error => error,
+        null => throw new InvalidOperationException($"{GetType()} has no value."),
+    };
+
+    public bool Try([NotNullWhen(true)] out TValue? value, [NotNullWhen(false)] out TError? error)
+    {
+        switch (this)
+        {
+            case TValue v:
+                value = v;
+                error = default; // Why null cannot be used here?
+                return true;
+            case TError e:
+                value = default; // Why null cannot be used here?
+                error = e;
+                return false;
+            default:
+                throw new InvalidOperationException($"{GetType()} has no value or error.");
+        }
+    }
+}
+
 public record PageComponents(string Html, string Css, string Js);
 public record SharedComponents(string Css, string Js);
+public record FileNotFound(string Path);
 
 public class ComponentProvider
 {
-    public PageComponents GetComponent(string folder)
+    public Result<PageComponents, FileNotFound> GetComponent(string folder)
     {
-        var html = File.ReadAllText(Path.Join(folder, "index.html"));
-        var css = File.ReadAllText(Path.Join(folder, "styles.css"));
-        var js = File.ReadAllText(Path.Join(folder, "script.js"));
-        return new(html, css, js);
+        static Result<string, FileNotFound> Read(string folder, string file)
+        {
+            var path = Path.Join(folder, file);
+            return File.Exists(path) ? File.ReadAllText(path) : new FileNotFound(path);
+        }
+
+        return Read(folder,  "index.html")
+            .Map(html => Read(folder, "styles.css").Map<(string html, string css)>(css => (html, css)))
+            .Map(pair => Read(folder, "script.js").Map<PageComponents>(js => new PageComponents(pair.html, pair.css, js)));
     }
 
     public SharedComponents GetSharedComponent()
