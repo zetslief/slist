@@ -14,8 +14,8 @@ public static class PageMethods
     public static async Task<Results<ContentHttpResult, InternalServerError<string>>> GetRootPage(
         SlistDb db, ComponentProvider componentProvider)
     {
-        var sharedComponenets = componentProvider.GetSharedComponent();
-        if (componentProvider.GetComponent("./pages/index").TryError(out var index, out var error)
+        if (componentProvider.GetSharedComponent().TryError(out var sharedComponents, out var error)
+            || componentProvider.GetComponent("./pages/index").TryError(out var index, out error)
             || componentProvider.GetComponent("./pages/slist").TryError(out var slist, out error)
             || componentProvider.GetComponent("./pages/slistitem").TryError(out var slistItem, out error))
         {
@@ -28,8 +28,8 @@ public static class PageMethods
             .Select(pair => CreateListComponent(slist, index, pair.Key, pair.Value).Build())
             .ToImmutableArray();
         var component = ComponentBuilder.FromHtml(index.Html)
-            .AddChild("sliststyles", ComponentBuilder.FromCss(sharedComponenets.Css, index.Css, slist.Css, slistItem.Css).Build())
-            .AddChild("slistscript", ComponentBuilder.FromJs(sharedComponenets.Js, index.Js, slist.Js, slistItem.Js).Build())
+            .AddChild("sliststyles", ComponentBuilder.FromCss(sharedComponents.Css, index.Css, slist.Css, slistItem.Css).Build())
+            .AddChild("slistscript", ComponentBuilder.FromJs(sharedComponents.Js, index.Js, slist.Js, slistItem.Js).Build())
             .AddChild("slistlists", ComponentBuilder.List(slists))
             .AddChild("slistitemtemplate", ComponentBuilder.FromHtml(slistItem.Html)
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
@@ -41,9 +41,8 @@ public static class PageMethods
     public static Results<ContentHttpResult, InternalServerError<string>> GetLoginPage(
         ComponentProvider componentProvider)
     {
-        var folder = "./pages/login";
-        var loginComponents = componentProvider.GetComponent(folder);
-        if (!loginComponents.Try(out var login, out var error))
+        var loginComponents = componentProvider.GetComponent("./pages/login");
+        if (loginComponents.TryError(out var login, out var error))
             return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
         var component = ComponentBuilder.FromHtml(login.Html)
             .AddChild("sliststyles", ComponentBuilder.FromCss(login.Css).Build())
@@ -58,8 +57,8 @@ public static class PageMethods
         var list = await db.Lists.FirstOrDefaultAsync(l => l.Id == listId);
         if (list is null) return TypedResults.BadRequest($"List '{listId} not found.");
         var items = await db.Items.Include(i => i.List).Where(i => i.List.Id == listId).ToArrayAsync();
-        var shared = componentProvider.GetSharedComponent();
-        if (componentProvider.GetComponent("./pages/list").TryError(out var listComponents, out var error)
+        if (componentProvider.GetSharedComponent().TryError(out var shared, out var error)
+            || componentProvider.GetComponent("./pages/list").TryError(out var listComponents, out error)
             || componentProvider.GetComponent("./pages/slist").TryError(out var slistComponents, out error)
             || componentProvider.GetComponent("./pages/slistitem").TryError(out var slistItemComponents, out error))
         {
@@ -78,10 +77,8 @@ public static class PageMethods
     }
 
     private static HtmlComponentBuilder CreateListComponent(
-        PageComponents slistComponents,
-        PageComponents slistItemComponents,
-        List list,
-        IReadOnlyCollection<Item> items) => ComponentBuilder.FromHtml(slistComponents.Html)
+        PageComponents slistComponents, PageComponents slistItemComponents, List list, IReadOnlyCollection<Item> items)
+        => ComponentBuilder.FromHtml(slistComponents.Html)
             .AddChild("slisttitle", ComponentBuilder.Text(list.Title))
             .AddData("slist-id", list.Id.ToString())
             .AddData("progress-value", items.Count(i => i.Checked).ToString())
@@ -100,24 +97,21 @@ public record FileNotFound(string Path);
 public class ComponentProvider
 {
     public Result<PageComponents, FileNotFound> GetComponent(string folder)
-    {
-        static Result<string, FileNotFound> Read(string folder, string file)
-        {
-            var path = Path.Join(folder, file);
-            return File.Exists(path) ? File.ReadAllText(path) : new FileNotFound(path);
-        }
+        => Read(folder, "index.html").Try(out var html, out var error)
+            && Read(folder, "styles.css").Try(out var css, out error)
+            && Read(folder, "script.js").Try(out var js, out error)
+            ? new PageComponents(html, css, js) : error;
 
-        return Read(folder,  "index.html")
-            .Map(html => Read(folder, "styles.css").Map<(string html, string css)>(css => (html, css)))
-            .Map(pair => Read(folder, "script.js").Map<PageComponents>(js => new PageComponents(pair.html, pair.css, js)));
-    }
+    public Result<SharedComponents, FileNotFound> GetSharedComponent()
+        => Read("./pages/shared/", "styles.css").Try(out var styles, out var error)
+            && Read("./pages/shared", "script.js").Try(out var script, out error)
+            ? new SharedComponents(styles, script) : error;
 
-    public SharedComponents GetSharedComponent()
-        => new(File.ReadAllText("./pages/shared/styles.css"), File.ReadAllText("./pages/shared/script.js"));
 
-    public string? FindFile(string folder, string name)
-    {
-        var file = Path.Join(folder, name);
-        return File.Exists(file) ? file : null;
-    }
+    public string? FindFile(string folder, string name) => File.Exists(Path.Join(folder, name))
+        ? Path.Join(folder, name) : null;
+
+    private static Result<string, FileNotFound> Read(string folder, string file) => File.Exists(Path.Join(folder, file))
+        ? File.ReadAllText(Path.Join(folder, file))
+        : new FileNotFound(Path.Join(folder, file));
 }
