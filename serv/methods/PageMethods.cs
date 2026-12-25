@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics.CodeAnalysis;
 
 using HtmlT;
 
@@ -16,9 +15,9 @@ public static class PageMethods
         SlistDb db, ComponentProvider componentProvider)
     {
         var sharedComponenets = componentProvider.GetSharedComponent();
-        if (!componentProvider.GetComponent("./pages/index").Try(out var index, out var error)
-            || !componentProvider.GetComponent("./pages/slist").Try(out var slist, out error)
-            || !componentProvider.GetComponent("./pages/slistitem").Try(out var slistItem, out error))
+        if (componentProvider.GetComponent("./pages/index").TryError(out var index, out var error)
+            || componentProvider.GetComponent("./pages/slist").TryError(out var slist, out error)
+            || componentProvider.GetComponent("./pages/slistitem").TryError(out var slistItem, out error))
         {
             return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
         }
@@ -60,9 +59,9 @@ public static class PageMethods
         if (list is null) return TypedResults.BadRequest($"List '{listId} not found.");
         var items = await db.Items.Include(i => i.List).Where(i => i.List.Id == listId).ToArrayAsync();
         var shared = componentProvider.GetSharedComponent();
-        if (!componentProvider.GetComponent("./pages/list").Try(out var listComponents, out var error)
-            || !componentProvider.GetComponent("./pages/slist").Try(out var slistComponents, out error)
-            || !componentProvider.GetComponent("./pages/slistitem").Try(out var slistItemComponents, out error))
+        if (componentProvider.GetComponent("./pages/list").TryError(out var listComponents, out var error)
+            || componentProvider.GetComponent("./pages/slist").TryError(out var slistComponents, out error)
+            || componentProvider.GetComponent("./pages/slistitem").TryError(out var slistItemComponents, out error))
         {
             return TypedResults.InternalServerError($"Failed to find all componenets: {error}");
         }
@@ -92,40 +91,6 @@ public static class PageMethods
                 .AddData("slist-item-id", item.Id.ToString())
                 .AddData("checkedvalue", item.Checked ? "checked" : string.Empty)
                 .Build())));
-}
-
-public readonly union Result<TValue, TError>(TValue, TError)
-{
-    public Result<TValue, TError> AndThen(Func<TValue, Result<TValue, TError>> func) => this switch
-    {
-        TValue value => func(value),
-        TError error => error,
-        null => throw new InvalidOperationException($"{GetType()} has no value."),
-    };
-
-    public Result<TNewValue, TError> Map<TNewValue>(Func<TValue, Result<TNewValue, TError>> func) => this switch
-    {
-        TValue value => func(value),
-        TError error => error,
-        null => throw new InvalidOperationException($"{GetType()} has no value."),
-    };
-
-    public bool Try([NotNullWhen(true)] out TValue? value, [NotNullWhen(false)] out TError? error)
-    {
-        switch (this)
-        {
-            case TValue v:
-                value = v;
-                error = default; // Why null cannot be used here?
-                return true;
-            case TError e:
-                value = default; // Why null cannot be used here?
-                error = e;
-                return false;
-            default:
-                throw new InvalidOperationException($"{GetType()} has no value or error.");
-        }
-    }
 }
 
 public record PageComponents(string Html, string Css, string Js);
