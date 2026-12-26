@@ -34,7 +34,7 @@ app.UseCookiePolicy(new()
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/", PageMethods.GetRootPage).WithName("home").DisableAntiforgery();
+app.MapGet("/", PageMethods.GetRootPage).WithName("home").DisableAntiforgery().AllowCookieRedirect();
 app.MapGet("/login", PageMethods.GetLoginPage).WithName("login").DisableAntiforgery()
     .AllowAnonymous();
 app.MapGet("/lists/{listId}", PageMethods.GetListPageAsync).WithName("list").DisableAntiforgery();

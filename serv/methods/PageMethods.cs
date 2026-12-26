@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using DoctypeHtml.Parser;
 
 using HtmlT;
 
@@ -25,7 +26,7 @@ public static class PageMethods
         var itemsData = await db.Items.Include(i => i.List).ToArrayAsync();
         foreach (var item in itemsData) data[item.List].Add(item);
         var slists = data
-            .Select(pair => CreateListComponent(slist, index, pair.Key, pair.Value).Build())
+            .Select(pair => CreateListComponent(slist, slistItem, pair.Key, pair.Value))
             .ToImmutableArray();
         var component = ComponentBuilder.FromHtml(index.Html)
             .AddChild("sliststyles", ComponentBuilder.FromCss(sharedComponents.Css, index.Css, slist.Css, slistItem.Css).Build())
@@ -35,7 +36,12 @@ public static class PageMethods
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
                 .Build())
             .Build();
-        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
+        return new HtmlTemplate().Render(component) switch
+        {
+            string str => TypedResults.Content(str, "text/html"),
+            TokenizerError tokenizerError => TypedResults.InternalServerError(tokenizerError.ToString()),
+            EmptyUnionError empty => TypedResults.InternalServerError(empty.ToString()),
+        };
     }
 
     public static Results<ContentHttpResult, InternalServerError<string>> GetLoginPage(
@@ -48,7 +54,12 @@ public static class PageMethods
             .AddChild("sliststyles", ComponentBuilder.FromCss(login.Css).Build())
             .AddChild("slistscript", ComponentBuilder.FromJs(login.Js).Build())
             .Build();
-        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
+        return new HtmlTemplate().Render(component) switch
+        {
+            string str => TypedResults.Content(str, "text/html"),
+            TokenizerError tokenizerError => TypedResults.InternalServerError(tokenizerError.ToString()),
+            EmptyUnionError empty => TypedResults.InternalServerError(empty.ToString()),
+        };
     }
 
     public static async Task<Results<ContentHttpResult, BadRequest<string>, InternalServerError<string>>> GetListPageAsync(
@@ -73,7 +84,12 @@ public static class PageMethods
                 .AddChild("slistitemlabel", ComponentBuilder.Text("ITEM_TEMPLATE"))
                 .Build())
             .Build();
-        return TypedResults.Content(new HtmlTemplate().Render(component), "text/html");
+        return new HtmlTemplate().Render(component) switch
+        {
+            string str => TypedResults.Content(str, "text/html"),
+            TokenizerError tokenizerError => TypedResults.InternalServerError(tokenizerError.ToString()),
+            EmptyUnionError empty => TypedResults.InternalServerError(empty.ToString()),
+        };
     }
 
     private static HtmlComponentBuilder CreateListComponent(
@@ -86,8 +102,7 @@ public static class PageMethods
             .AddChild("slistitems", ComponentBuilder.List(items.Select(item => ComponentBuilder.FromHtml(slistItemComponents.Html)
                 .AddChild("slistitemlabel", ComponentBuilder.Text(item.Name))
                 .AddData("slist-item-id", item.Id.ToString())
-                .AddData("checkedvalue", item.Checked ? "checked" : string.Empty)
-                .Build())));
+                .AddData("checkedvalue", item.Checked ? "checked" : string.Empty))));
 }
 
 public record PageComponents(string Html, string Css, string Js);
