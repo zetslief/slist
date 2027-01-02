@@ -4,6 +4,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using System.Diagnostics;
+using Serv;
+using System.Data.Common;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +26,7 @@ builder.Services.AddAuthorizationBuilder().SetFallbackPolicy(
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
 builder.Services.AddSingleton<ComponentProvider>();
+builder.Services.AddHostedService<RequestTraceListener>();
 
 var app = builder.Build();
 
